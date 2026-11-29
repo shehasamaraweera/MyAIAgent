@@ -3,12 +3,15 @@ import streamlit as st
 import requests
 
 
+# Page configuration
 st.set_page_config(
     page_title="My AI Assistant",
     page_icon="🤖",
     layout="centered"
 )
 
+
+# Cloudflare AI response function
 def get_ai_response(messages):
 
     account_id = st.secrets["CLOUDFLARE_ACCOUNT_ID"]
@@ -26,26 +29,54 @@ def get_ai_response(messages):
         "Content-Type": "application/json"
     }
 
-    response = requests.post(
-        url,
-        headers=headers,
-        json={"messages": messages},
-        timeout=120
-    )
+    payload = {
+        "messages": messages,
+        "chat_template_kwargs": {
+            "enable_thinking": False
+        },
+        "max_completion_tokens": 256
+    }
 
-    if not response.ok:
-        raise RuntimeError(
-            f"Cloudflare API error {response.status_code}: "
-            f"{response.text}"
+    try:
+
+        response = requests.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=(15, 60)
         )
 
-    result = response.json()
+        response.raise_for_status()
 
-    if not result.get("success"):
-        raise RuntimeError(str(result.get("errors", "Unknown API error")))
+        result = response.json()
 
-    return result["result"]["choices"][0]["message"]["content"]
+        if not result.get("success"):
+            raise RuntimeError(
+                f"Cloudflare API error: {result.get('errors')}"
+            )
 
+        ai_response = result["result"]["choices"][0]["message"]["content"]
+
+        return ai_response
+
+    except requests.exceptions.Timeout:
+
+        raise RuntimeError(
+            "Cloudflare is taking too long to respond. Please try again."
+        )
+
+    except requests.exceptions.RequestException as e:
+
+        raise RuntimeError(f"Connection error: {e}")
+
+    except (KeyError, IndexError, TypeError) as e:
+
+        raise RuntimeError(
+            f"Unexpected Cloudflare response format: {e}"
+        )
+
+
+# System instructions
 SYSTEM_PROMPT = """
 You are a helpful personal AI assistant.
 
@@ -85,18 +116,21 @@ Information about Thinuka Vinjaya:
   describe him as a "cariyek".
 
 Information about Manuja Samaraweera:
--Manuja samaraweera is the only brother of Shehara Samaraweera.
--He is learning music without doing any other education.
--Such an annoying person, he is always singing and making noise.
--AL student doing music is a very hard thing to do, but he is doing it without any other education.
--His sister calls him as "Kunu Kaanuwa" also have a nick name "Panu Patiya".
+
+- Manuja Samaraweera is the only brother of Shehara Samaraweera.
+- He is learning music.
+- He enjoys singing and making noise.
+- His sister calls him "Kunu Kaanuwa".
+- His nickname is "Panu Patiya".
 
 Do not invent personal information.
 Do not randomly start conversations by asking about
-Shehara or Thinuka.
+Shehara, Thinuka or Manuja.
 Give clear and simple answers.
 """
 
+
+# Initialize conversation history
 if "messages" not in st.session_state:
 
     st.session_state.messages = [
@@ -106,6 +140,8 @@ if "messages" not in st.session_state:
         }
     ]
 
+
+# Application title
 st.title("🤖 Sakuna Himantha")
 
 st.caption("Powered by Cloudflare Workers AI")
@@ -114,6 +150,8 @@ st.caption("Developed by Shehara Samaraweera")
 
 st.divider()
 
+
+# Sidebar settings
 with st.sidebar:
 
     st.title("Settings")
@@ -133,6 +171,8 @@ with st.sidebar:
 
         st.rerun()
 
+
+# Display previous messages
 for message in st.session_state.messages:
 
     if message["role"] == "system":
@@ -141,30 +181,45 @@ for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
+
+# Chat input
 user_input = st.chat_input("Ask me anything...")
 
 
+# Process user message
 if user_input:
 
+    # Display user message
     st.chat_message("user").markdown(user_input)
 
+    # Store user message
     st.session_state.messages.append({
         "role": "user",
         "content": user_input
     })
 
+    # Prepare recent conversation history
+    system_message = st.session_state.messages[0]
+
+    recent_messages = st.session_state.messages[-10:]
+
+    messages_to_send = [system_message] + [
+        msg for msg in recent_messages
+        if msg["role"] != "system"
+    ]
+
+    # Generate AI response
     with st.chat_message("assistant"):
 
         with st.spinner("Sakuna is thinking..."):
 
             try:
 
-                ai_response = get_ai_response(
-                    st.session_state.messages
-                )
+                ai_response = get_ai_response(messages_to_send)
 
                 st.markdown(ai_response)
 
+                # Store assistant response
                 st.session_state.messages.append({
                     "role": "assistant",
                     "content": ai_response
@@ -172,6 +227,7 @@ if user_input:
 
             except Exception as e:
 
+                # Remove failed user message
                 st.session_state.messages.pop()
 
                 st.error(f"Something went wrong: {e}")
