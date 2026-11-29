@@ -44,7 +44,7 @@ def get_ai_response(messages):
     if not result.get("success"):
         raise RuntimeError(str(result.get("errors", "Unknown API error")))
 
-    return result["result"]["response"]
+    return result["result"]["choices"][0]["message"]["content"]
 
 SYSTEM_PROMPT = """
 You are a helpful personal AI assistant.
