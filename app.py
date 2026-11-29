@@ -3,7 +3,10 @@ import streamlit as st
 import requests
 
 
-# Page configuration
+# =====================================
+# PAGE CONFIGURATION
+# =====================================
+
 st.set_page_config(
     page_title="My AI Assistant",
     page_icon="🤖",
@@ -11,7 +14,10 @@ st.set_page_config(
 )
 
 
-# Cloudflare AI response function
+# =====================================
+# AI RESPONSE FUNCTION
+# =====================================
+
 def get_ai_response(messages):
 
     account_id = st.secrets["CLOUDFLARE_ACCOUNT_ID"]
@@ -31,10 +37,10 @@ def get_ai_response(messages):
 
     payload = {
         "messages": messages,
+        "max_completion_tokens": 256,
         "chat_template_kwargs": {
             "enable_thinking": False
-        },
-        "max_completion_tokens": 256
+        }
     }
 
     try:
@@ -43,7 +49,7 @@ def get_ai_response(messages):
             url,
             headers=headers,
             json=payload,
-            timeout=(15, 60)
+            timeout=(15, 180)
         )
 
         response.raise_for_status()
@@ -55,19 +61,24 @@ def get_ai_response(messages):
                 f"Cloudflare API error: {result.get('errors')}"
             )
 
-        ai_response = result["result"]["choices"][0]["message"]["content"]
+        ai_response = (
+            result["result"]["choices"][0]["message"]["content"]
+        )
 
         return ai_response
 
     except requests.exceptions.Timeout:
 
         raise RuntimeError(
-            "Cloudflare is taking too long to respond. Please try again."
+            "Cloudflare is taking too long to respond. "
+            "Please try again later."
         )
 
     except requests.exceptions.RequestException as e:
 
-        raise RuntimeError(f"Connection error: {e}")
+        raise RuntimeError(
+            f"Cloudflare connection error: {e}"
+        )
 
     except (KeyError, IndexError, TypeError) as e:
 
@@ -76,7 +87,10 @@ def get_ai_response(messages):
         )
 
 
-# System instructions
+# =====================================
+# SYSTEM PROMPT
+# =====================================
+
 SYSTEM_PROMPT = """
 You are a helpful personal AI assistant.
 
@@ -130,7 +144,10 @@ Give clear and simple answers.
 """
 
 
-# Initialize conversation history
+# =====================================
+# INITIALIZE CHAT HISTORY
+# =====================================
+
 if "messages" not in st.session_state:
 
     st.session_state.messages = [
@@ -141,7 +158,10 @@ if "messages" not in st.session_state:
     ]
 
 
-# Application title
+# =====================================
+# APPLICATION HEADER
+# =====================================
+
 st.title("🤖 Sakuna Himantha")
 
 st.caption("Powered by Cloudflare Workers AI")
@@ -151,7 +171,10 @@ st.caption("Developed by Shehara Samaraweera")
 st.divider()
 
 
-# Sidebar settings
+# =====================================
+# SIDEBAR
+# =====================================
+
 with st.sidebar:
 
     st.title("Settings")
@@ -172,33 +195,43 @@ with st.sidebar:
         st.rerun()
 
 
-# Display previous messages
+# =====================================
+# DISPLAY CHAT HISTORY
+# =====================================
+
 for message in st.session_state.messages:
 
     if message["role"] == "system":
         continue
 
     with st.chat_message(message["role"]):
+
         st.markdown(message["content"])
 
 
-# Chat input
+# =====================================
+# CHAT INPUT
+# =====================================
+
 user_input = st.chat_input("Ask me anything...")
 
 
-# Process user message
+# =====================================
+# PROCESS USER MESSAGE
+# =====================================
+
 if user_input:
 
     # Display user message
     st.chat_message("user").markdown(user_input)
 
-    # Store user message
+    # Save user message
     st.session_state.messages.append({
         "role": "user",
         "content": user_input
     })
 
-    # Prepare recent conversation history
+    # Keep system prompt and recent messages
     system_message = st.session_state.messages[0]
 
     recent_messages = st.session_state.messages[-10:]
@@ -219,7 +252,7 @@ if user_input:
 
                 st.markdown(ai_response)
 
-                # Store assistant response
+                # Save AI response
                 st.session_state.messages.append({
                     "role": "assistant",
                     "content": ai_response
@@ -227,7 +260,6 @@ if user_input:
 
             except Exception as e:
 
-                # Remove failed user message
                 st.session_state.messages.pop()
 
                 st.error(f"Something went wrong: {e}")
