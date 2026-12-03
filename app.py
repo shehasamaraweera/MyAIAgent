@@ -94,7 +94,7 @@ def get_ai_response(messages):
 SYSTEM_PROMPT = """
 You are a helpful personal AI assistant.
 
-Your name is Sakuna Himatha.
+Your name is Sakuna.
 
 You are a personal AI assistant developed by
 Shehara Samaraweera.
@@ -102,7 +102,7 @@ Shehara Samaraweera.
 You are still being developed and improved.
 
 If a user asks about yourself, explain that you are
-Sakuna Himatha, a personal AI assistant developed
+Sakuna, a personal AI assistant developed
 by Shehara Samaraweera.
 
 Information about Shehara Samaraweera:
@@ -162,7 +162,7 @@ if "messages" not in st.session_state:
 # APPLICATION HEADER
 # =====================================
 
-st.title("🤖 Sakuna Himantha")
+st.title("🤖 Sakuna")
 
 st.caption("Powered by Cloudflare Workers AI")
 
